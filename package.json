@@ -1,8 +1,8 @@
 {
   "name": "zen-launcher",
   "productName": "ZEN Launcher",
-  "version": "2.3.15",
-  "releaseDate": "2026-12-20",
+  "version": "2.3.16",
+  "releaseDate": "2026-12-22",
   "description": "![](./doc/thumbnail-01.png)",
   "main": "main.js",
   "scripts": {
@@ -40,8 +40,8 @@
       "releaseType": "release"
     },
     "releaseInfo": {
-      "releaseName": "v2.3.15",
-      "releaseNotes": "아크릴과 글래스모피즘을 빼고, 도입 이전의 배경으로 되돌렸습니다.\n\n런처 배경은 다시 테마와 투명도로 맞춥니다."
+      "releaseName": "v2.3.16",
+      "releaseNotes": "첫 화면의 빈 아이콘·갤러리·폴더에서 플러스로 추가 화면을 연 뒤, 변경 없이 뒤로 가면 설정까지 닫힙니다.\n\n이름·경로·이미지가 없는 추가 초안은 변경으로 보지 않습니다."
     },
     "win": {
       "icon": "src/app/ZEN-Launcher.png",
