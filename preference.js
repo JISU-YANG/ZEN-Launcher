@@ -160,6 +160,7 @@ class ZenLauncherPreferences {
     #statusOverride = null;
     #activeItemIndex = -1;
     #currentEditorMode = 'direct';
+    #itemEditorOpenedFromLauncher = false;
     #programScanCache = [];
     #programScanLoading = false;
     #programScanScannedAt = '';
@@ -472,7 +473,8 @@ class ZenLauncherPreferences {
 
                 const itemEditor = document.getElementById('slot-editor');
                 if (itemEditor?.classList.contains('open')) {
-                    this.#closeItemEditor();
+                    event.preventDefault();
+                    await this.#leaveItemEditor();
                     return;
                 }
 
@@ -1393,8 +1395,8 @@ class ZenLauncherPreferences {
         backAction.type = 'button';
         backAction.className = 'setting-action-button';
         backAction.textContent = '뒤로';
-        backAction.addEventListener('click', () => {
-            this.#closeItemEditor();
+        backAction.addEventListener('click', async () => {
+            await this.#leaveItemEditor();
         });
 
         const saveButton = document.createElement('button');
@@ -1549,7 +1551,7 @@ class ZenLauncherPreferences {
         }
 
         this.#closeProgramBrowser({ restoreSize: false });
-        this.#closeItemEditor({ closeProgramBrowser: false });
+        this.#closeItemEditor({ closeProgramBrowser: false, restoreSize: false });
         const editor = ElementPath.editorElement;
         if (this.#editorOpenReadyTimer) {
             window.clearTimeout(this.#editorOpenReadyTimer);
@@ -2823,12 +2825,45 @@ class ZenLauncherPreferences {
         this.#refreshStatus();
     }
 
+    #discardBlankDraftItems() {
+        Object.values(ZenLauncherPreferences.Category).forEach((category) => {
+            const items = this.#drafts.get(category) || [];
+            this.#drafts.set(category, discardBlankLauncherDrafts(items));
+            this.#updateDirtyState(category);
+        });
+    }
+
+    async #leaveItemEditor() {
+        const openedFromLauncher = this.#itemEditorOpenedFromLauncher;
+        const category = ZenLauncherPreferences.activeCategory;
+        this.#discardBlankDraftItems();
+        const shouldCloseSettings = openedFromLauncher && !this.#hasDirtyChanges();
+        this.#closeItemEditor({
+            closeProgramBrowser: !shouldCloseSettings,
+            restoreSize: !shouldCloseSettings
+        });
+
+        if (shouldCloseSettings) {
+            await this.#closeEditor();
+            return;
+        }
+
+        this.#renderNav();
+        this.#renderCategoryItems(category);
+        this.#refreshStatus();
+    }
+
     #closeItemEditor({ closeProgramBrowser = true, restoreSize = true } = {}) {
+        this.#discardBlankDraftItems();
         const editor = document.getElementById('slot-editor');
+        const wasOpen = editor?.classList.contains('open') === true;
         editor?.classList.remove('open');
         document.getElementById('setting-nav')?.removeAttribute('data-collapsed');
         this.#activeItemIndex = -1;
         this.#currentEditorMode = 'direct';
+        if (wasOpen) {
+            this.#itemEditorOpenedFromLauncher = false;
+        }
         if (closeProgramBrowser) {
             this.#closeProgramBrowser({ restoreSize });
             return;
@@ -2866,6 +2901,7 @@ class ZenLauncherPreferences {
             }
 
             if (action === 'edit-item') {
+                this.#itemEditorOpenedFromLauncher = false;
                 this.#activeItemIndex = index;
                 this.#renderCategoryItems(category);
                 this.#openItemEditor(category, index);
@@ -2873,6 +2909,7 @@ class ZenLauncherPreferences {
             }
 
             if (action === 'add-item') {
+                this.#itemEditorOpenedFromLauncher = false;
                 await this.#addItem(category, index);
             }
         });
@@ -2893,6 +2930,7 @@ class ZenLauncherPreferences {
 
             event.preventDefault();
             if (actionTarget.dataset.action === 'add-item') {
+                this.#itemEditorOpenedFromLauncher = false;
                 await this.#addItem(
                     actionTarget.closest('.setting-grid')?.dataset.category || '',
                     Number.parseInt(actionTarget.dataset.itemIndex || '-1', 10)
@@ -3026,6 +3064,7 @@ class ZenLauncherPreferences {
         const target = hole >= 0 ? hole : items.length;
         this.#openEditor(category);
         this.#addItem(category, target);
+        this.#itemEditorOpenedFromLauncher = true;
     }
 
     #createLauncherPlaceholder(category) {
@@ -3350,8 +3389,8 @@ class ZenLauncherPreferences {
     }
 
     #isCategoryDirty(category) {
-        const draftItems = this.#drafts.get(category) || [];
-        const savedItems = this.#savedData.get(category) || [];
+        const draftItems = comparableLauncherItems(this.#drafts.get(category) || []);
+        const savedItems = comparableLauncherItems(this.#savedData.get(category) || []);
         return !this.#areItemsEqual(draftItems, savedItems);
     }
 
